@@ -4,7 +4,6 @@ from flask import Flask, render_template, request, jsonify, redirect, url_for, f
 from flask_wtf.csrf import CSRFProtect, CSRFError
 from datetime import date, datetime, timedelta
 from dotenv import load_dotenv
-from flask_migrate import Migrate
 
 load_dotenv()
 from models import (
@@ -101,7 +100,12 @@ app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("DATABASE_URL"))
 app.config["PERMANENT_SESSION_LIFETIME"] = 60 * 60 * 12
 
 db.init_app(app)
-migrate = Migrate(app, db)
+if os.environ.get("FLASK_RUN_FROM_CLI"):
+    # Alleen nodig voor `flask db ...`; de webserver laadt Alembic zo niet (scheelt geheugen)
+    from flask_migrate import Migrate
+    Migrate(app, db)
+# De CSRF-code blijft geldig zolang de sessie bestaat: de iPad staat de hele dag open
+app.config["WTF_CSRF_TIME_LIMIT"] = None
 csrf = CSRFProtect(app)
 app.jinja_env.filters["euro"] = euro
 app.jinja_env.filters["euro_cls"] = euro_cls

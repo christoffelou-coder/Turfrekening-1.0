@@ -52,3 +52,21 @@ def test_secret_key_verplicht():
     r = subprocess.run([sys.executable, "-c", "import app"], env=env, capture_output=True, text=True,
                        cwd=os.path.dirname(os.path.dirname(__file__)))
     assert r.returncode != 0 and "SECRET_KEY" in r.stderr
+
+
+def test_tikken_blijft_werken_op_een_pagina_die_uren_openstaat(app, basis):
+    import re
+    import time
+    from unittest import mock
+
+    app.config["WTF_CSRF_ENABLED"] = True
+    try:
+        c = app.test_client()
+        token = re.search(r'name="csrf-token" content="([^"]+)"', c.get("/").get_data(as_text=True)).group(1)
+        later = time.time() + 12 * 60 * 60
+        with mock.patch("time.time", lambda: later):
+            r = c.post("/api/tally", json={"user_id": basis["users"][0].id, "product_id": basis["pils"].id},
+                       headers={"X-CSRFToken": token})
+        assert r.status_code == 200, r.get_json()
+    finally:
+        app.config["WTF_CSRF_ENABLED"] = False
